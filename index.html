@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>名護周遊RPG 〜ナゴる。〜</title>
-    <!-- レトロRPG風ドット絵フォントの読み込み -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
@@ -12,7 +11,7 @@
 </head>
 <body>
 
-    <!-- 1. スタート画面（レトロRPGタイトル風） -->
+    <!-- 1. スタート画面（モード選択なし・ゲームスタートボタンのみ） -->
     <div id="start-screen">
         <div class="start-container rpg-window">
             <div class="ribbon-banner">
@@ -21,18 +20,16 @@
             <h1 class="game-title">
                 <span class="logo-na">ナ</span><span class="logo-go">ゴ</span><span class="logo-ru">る</span><span class="logo-maru">。</span>
             </h1>
-            <p class="tagline">歩いて、解いて、巡る。名護の街を冒険する周遊RPG</p>
-            
-            <div class="menu-box rpg-inner-box">
-                <p class="menu-prompt">▼ ぼうけんの モードを えらんでください</p>
-                <button id="start-virtual-btn" class="rpg-menu-btn">
-                    <span class="cursor-icon">👉</span> 🎮 バーチャル周遊（GPSなし）
-                </button>
-                <button id="start-real-btn" class="rpg-menu-btn">
-                    <span class="cursor-icon">👉</span> 📍 リアル周遊（現地GPS連動）
+            <p class="tagline">歩いて、出会って、名護を知る。</p>
+
+            <div class="rpg-inner-box">
+                <p class="menu-prompt">▼ 冒険をはじめる</p>
+                <button id="start-btn" type="button" class="rpg-menu-btn">
+                    <span class="cursor-icon">▶</span>
+                    <span>ゲームスタート</span>
                 </button>
             </div>
-            
+
             <footer class="start-footer">
                 <p>© 2026 名桜大学 RPG Project</p>
             </footer>
@@ -42,59 +39,62 @@
     <!-- 2. メインゲーム画面 -->
     <div id="game-screen" class="hidden">
         <header class="rpg-header">
-            <div class="header-left">
-                <h1>
+            <h1>
+                <span>
                     <span class="logo-na">ナ</span><span class="logo-go">ゴ</span><span class="logo-ru">る</span><span class="logo-maru">。</span>
-                    <span class="header-sub">名護周遊RPG</span>
-                </h1>
-            </div>
+                </span>
+                <span class="header-sub">名護周遊RPG</span>
+            </h1>
             <div class="header-right">
-                <div id="quest-tracker" class="quest-tracker">
-                    ★ クリア: <span id="clear-count">0</span> / <span id="total-count">17</span>
-                </div>
-                <p id="mode-badge" class="mode-badge">🎮 バーチャル周遊</p>
+                <div id="quest-tracker" class="quest-tracker">⭐ クリア: 0 / 0</div>
+                <p class="mode-badge">🗺️ バーチャル周遊</p>
             </div>
         </header>
 
         <main id="app">
-            <!-- 左側：エリア＆スポットマップ -->
+            <!-- 左側：ワールドマップ／エリアマップ切り替え -->
             <section id="map-section" class="rpg-window">
                 <div class="section-title-bar">
-                    <h2>🗺️ ワールド＆エリアマップ</h2>
+                    <h2 id="map-section-title">🗺️ 名護全域ワールドマップ</h2>
+                    <button id="back-to-world-btn" type="button" class="back-btn hidden">
+                        ◀ ワールドマップへ もどる
+                    </button>
                 </div>
-                <div id="canvas-container">
-                    <canvas id="map-canvas" width="800" height="600"></canvas>
-                </div>
-                <p class="hint-text">※マップ上のアイコン・建物を直接タップ！ドラッグ移動／ホイール拡大縮小</p>
-                <div id="node-list">
-                    <!-- スポットリストボタンが動的追加されます -->
+
+                <!-- ワールドマップ（エリア選択） -->
+                <div id="world-map-view" class="world-grid"></div>
+
+                <!-- エリアマップ（Canvas） -->
+                <div id="area-map-view" class="hidden">
+                    <div id="canvas-container">
+                        <canvas id="map-canvas" width="1024" height="750"></canvas>
+                    </div>
+                    <p class="hint-text">※マップ上のアイコン・建物を直接タップ！ドラッグ移動／ホイール拡大縮小できます。</p>
+                    <div id="node-list"></div>
                 </div>
             </section>
 
             <!-- 右側：スポット詳細・キャラクター会話・クイズエリア -->
             <section id="spot-detail-section" class="rpg-window">
                 <div class="section-title-bar">
-                    <h2 id="spot-name">エリアを えらんでください</h2>
+                    <h2 id="spot-name">エリアを選択してください</h2>
                 </div>
-                
+
                 <div id="spot-content">
                     <div class="desc-window">
-                        <p id="spot-desc">マップ上の 🏰 アイコンをタップして、ぼうけんする エリアを えらんでください。</p>
+                        <p id="spot-desc">左のマップから探検するエリアを選んで、冒険に出発しよう！</p>
                     </div>
-                    
-                    <!-- 移動・アクションボタン -->
+
+                    <!-- 移動アクションボタン -->
                     <div id="spot-actions" style="display: none;">
-                        <button id="visit-btn" class="rpg-action-btn">
-                            <span class="cursor-icon">👉</span> 🚶‍♂️ このばしょへ いどうする
-                        </button>
-                        <button id="bonus-btn" class="rpg-action-btn bonus" style="display: none;">
-                            <span class="cursor-icon">👉</span> 📍 【現地限定】GPSボーナスをもらう
+                        <button id="visit-btn" type="button" class="rpg-action-btn">
+                            <span class="cursor-icon">▶</span>
+                            <span>🚶‍♂️ この場所へ移動する</span>
                         </button>
                     </div>
 
-                    <!-- ★ RPG風 キャラクター＆クイズ対話ウィンドウ -->
+                    <!-- RPG風 キャラクター＆クイズ対話ウィンドウ -->
                     <div id="quiz-box" class="rpg-dialog-window" style="display: none;">
-                        <!-- キャラクター名札タブ（画像1枚目の「サクラ」枠を再現） -->
                         <div class="char-name-tab">
                             <span id="char-avatar" class="char-avatar">👤</span>
                             <span id="char-name" class="char-name">キャラクター名</span>
@@ -104,24 +104,19 @@
                             <span id="char-status" class="char-status">未クリア</span>
                         </div>
 
-                        <!-- キャラクターのセリフ -->
                         <div class="dialog-message-area">
                             <p id="char-message">「こんにちは！クイズに答えて名護に詳しくなろう！」</p>
                         </div>
 
-                        <!-- 3択クイズ選択肢ボックス（画像1枚目の中央黒枠を再現） -->
                         <div id="quiz-options-box" class="rpg-choice-box">
                             <p id="quiz-question" class="quiz-question">【もんだい】ここに問題が表示されます</p>
-                            <div id="quiz-buttons" class="quiz-buttons">
-                                <!-- JavaScriptで3択ボタンが動的に追加されます -->
-                            </div>
+                            <div id="quiz-buttons" class="quiz-buttons"></div>
                         </div>
                     </div>
                 </div>
 
-                <!-- システムメッセージウィンドウ -->
                 <div class="log-window">
-                    <p id="log-message">▼ ぼうけんの きろくが ここに ひょうじされます。</p>
+                    <p id="log-message">冒険の準備ができました！</p>
                 </div>
             </section>
         </main>

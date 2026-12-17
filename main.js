@@ -1,50 +1,45 @@
-// Renderの公開バックエンドURL（ローカル環境と本番環境を自動判別）
-const API_BASE_URL = (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
-    ? "http://127.0.0.1:5000"
-    : "https://nagoru-backend.onrender.com";
+// ==========================================
+// 名護周遊RPG 〜ナゴる。〜
+// バーチャル周遊専用 完成版 (frontend/main.js)
+// ==========================================
 
-let isGpsMode = false;
-
-const canvas = document.getElementById('map-canvas');
-const ctx = canvas.getContext('2d');
-
-// キャンバス解像度を1024x750に統一
-canvas.width = 1024;
-canvas.height = 750;
-
-// 1. エリア定義
-const AREAS_DATA = {
+// 1. エリアデータ
+const AREAS = {
     meio_north: {
-        id: "meio_north", name: "名桜・為又エリア",
-        desc: "名桜大学から県道84号沿いに南下する学園・グルメエリア！",
-        x: 340, y: 180, unlocked: true, entrySpotId: "meio",
-        bgCandidates: ["area_meio.png", "area_meio.PNG", "area_meio.jpg", "images/area_meio.png"],
-        defaultCamera: { x: 0, y: 0, zoom: 1.0 }
+        id: "meio_north",
+        name: "名桜・為又エリア",
+        icon: "🎓",
+        desc: "冒険の拠点・名桜大学からパイナップルパークや為又の人気グルメを巡るエリア！",
+        mapImage: "area_meio.jpg",
+        width: 1024,
+        height: 750,
+        startSpotId: "meio"
     },
     downtown: {
-        id: "downtown", name: "市街地・21世紀の森エリア",
-        desc: "名護湾の海岸線から中心街・名護城公園まで広がるメインエリア！",
-        x: 520, y: 420, unlocked: false, entrySpotId: "park_21st",
-        bgCandidates: ["area_downtown.png", "area_downtown.PNG", "area_downtown.jpg", "images/area_downtown.png"],
-        defaultCamera: { x: 0, y: 0, zoom: 1.0 }
+        id: "downtown",
+        name: "市街地・21世紀の森エリア",
+        icon: "🏖️",
+        desc: "21世紀の森公園やタコス・沖縄そば・漁港食堂・名護城公園を巡る海と街のエリア！",
+        mapImage: "area_downtown.png",
+        width: 1024,
+        height: 750,
+        startSpotId: "park_21st"
     },
     yanbaru_east: {
-        id: "yanbaru_east", name: "やんばる・東海岸エリア",
-        desc: "ネオパーク・なごアグリパークから我部祖河食堂本店、東海岸の名店を巡るエリア！",
-        x: 750, y: 280, unlocked: false, entrySpotId: "neopark",
-        bgCandidates: ["area_yanbaru.png", "area_yanbaru.PNG", "area_yanbaru.jpg", "images/area_yanbaru.png"],
-        defaultCamera: { x: 0, y: 0, zoom: 1.0 }
+        id: "yanbaru_east",
+        name: "やんばる・東海岸エリア",
+        icon: "🦜",
+        desc: "ネオパークオキナワや豊かな自然、東海岸の魅力あふれるスポットを巡るエリア！",
+        mapImage: "area_yanbaru.jpg",
+        width: 1024,
+        height: 750,
+        startSpotId: "neopark"
     }
 };
 
-// 2. スポットデータ（添付資料のGoogleマップ位置関係・道路ルートに準拠）
-const SPOTS_DATA = {
-    // ==========================================
-    // 【1. 名桜・為又エリア】(北東→南西へ県道84号沿いに配置)
-    // ==========================================
-    // ==========================================
-    // 【1. 名桜・為又エリア】(イラスト内の各施設位置に正確に配置)
-    // ==========================================
+// 2. スポットデータ（全3エリア）
+const SPOTS = {
+    // 【1. 名桜・為又エリア】
     meio: {
         id: "meio", areaId: "meio_north", name: "名桜大学（拠点）", cat: "大学",
         desc: "冒険のスタート地点！為又の高台にある公立大学キャンパス。",
@@ -110,15 +105,7 @@ const SPOTS_DATA = {
         }
     },
 
-    // ==========================================
-    // 【2. 市街地・21世紀の森エリア】(北西の宇茂佐海岸〜中心街〜東の名護城公園)
-    // ==========================================
-   // ==========================================
     // 【2. 市街地・21世紀の森エリア】
-    // ==========================================
-   // ==========================================
-    // 【2. 市街地・21世紀の森エリア】(21世紀の森公園の施設も含め海側・山側と枠線に完全準拠)
-    // ==========================================
     park_21st: {
         id: "park_21st", areaId: "downtown", name: "21世紀の森公園", cat: "遊び場",
         desc: "海沿いにドームや野球場、サッカー場、美しいビーチが広がる市民の憩いの場。",
@@ -232,801 +219,486 @@ const SPOTS_DATA = {
         }
     },
 
-    // ==========================================
-    // 【3. やんばる・東海岸エリア】(ネオパーク・アグリパーク・我部祖河本店・イオン・満味・守礼)
-    // ==========================================
+    // 【3. やんばる・東海岸エリア】
     neopark: {
         id: "neopark", areaId: "yanbaru_east", name: "ネオパークオキナワ", cat: "遊び場",
-        desc: "広大な自然の中で鳥や動物たちとふれあえる動植物公園！",
-        x: 420, y: 330, unlocked: true, visited: true, cleared: false,
-        adjacentSpots: ["nago_agri_park", "aeon_namco", "manmi"],
+        desc: "広大なフライングケージで世界中の鳥や動物たちと出会える動植物公園！",
+        x: 320, y: 310, unlocked: true, visited: true, cleared: false,
+        adjacentSpots: ["manmi"],
         character: {
-            name: "フラミンゴ先輩", avatar: "🦩",
-            intro: "「フライングケージの中で鳥たちが自由に飛んでいる姿を見ていってね！」",
+            name: "パークレンジャー", avatar: "🦜",
+            intro: "「ネオパークオキナワへようこそ！沖縄の自然に近い環境で動物たちを見られるよ！」",
             quiz: {
-                question: "【もんだい】ネオパークオキナワの中を走っている昔の鉄道を模した乗り物は？",
-                options: ["沖縄軽便鉄道", "やんばるモノレール", "ネオ蒸気機関車"],
+                question: "【もんだい】ネオパークオキナワ内を走る、かつて沖縄を走っていた鉄道を再現した乗り物は？",
+                options: ["沖縄軽便鉄道", "ゆいレール", "やんばるエクスプレス"],
                 answerIndex: 0,
-                hint: "💡 ヒント：かつて沖縄を走っていた実在の鉄道（ケイビン）がモデルだよ！"
-            }
-        }
-    },
-    nago_agri_park: {
-        id: "nago_agri_park", areaId: "yanbaru_east", name: "なごアグリパーク", cat: "遊び場",
-        desc: "ネオパークオキナワのすぐ東隣にある、やんばるの農と食のテーマパーク！",
-        x: 545, y: 295, unlocked: false, visited: false, cleared: false,
-        adjacentSpots: ["neopark", "gabusoka_soba"],
-        character: {
-            name: "アグリおじさん", avatar: "👨‍🌾",
-            intro: "「ネオパークのお隣！採れたてのやんばる野菜とハーブを楽しんでいってね！」",
-            quiz: {
-                question: "【もんだい】「アグリ」という言葉は何を意味しているでしょう？",
-                options: ["アグリカルチャー（農業）", "アグレッシブ（積極的）", "アグリゲート（集まる）"],
-                answerIndex: 0,
-                hint: "💡 ヒント：やんばるの畑や農業に由来しているよ！"
-            }
-        }
-    },
-    gabusoka_soba: {
-        id: "gabusoka_soba", areaId: "yanbaru_east", name: "我部祖河食堂 本店", cat: "飲食店",
-        desc: "さらに北東へ進んだ我部祖河にある、元祖ソーキそば発祥の本店！",
-        x: 735, y: 175, unlocked: false, visited: false, cleared: false,
-        adjacentSpots: ["nago_agri_park"],
-        character: {
-            name: "ソーキおやじ", avatar: "🍜",
-            intro: "「ここが元祖ソーキそばの本店だ！秘伝の出汁と軟骨ソーキを味わっていきなさい！」",
-            quiz: {
-                question: "【もんだい】「ソーキ」とは豚のどの部位のことでしょう？",
-                options: ["三枚肉（バラ）", "アバラ肉（スペアリブ）", "テビチ（豚足）"],
-                answerIndex: 1,
-                hint: "💡 ヒント：骨のまわりのお肉が柔らかくて美味しい部位だよ！"
-            }
-        }
-    },
-    aeon_namco: {
-        id: "aeon_namco", areaId: "yanbaru_east", name: "モーリーファンタジー名護店", cat: "遊び場",
-        desc: "ネオパークから国道58号側（南西）へ下ったイオン名護店内の人気スポット！",
-        x: 255, y: 475, unlocked: false, visited: false, cleared: false,
-        adjacentSpots: ["neopark"],
-        character: {
-            name: "モーリーくん", avatar: "🎮",
-            intro: "「イオン名護店でお買い物とゲームを楽しんだら、東海岸のグルメへ向かおう！」",
-            quiz: {
-                question: "【もんだい】イオン名護店のすぐ近くを走る沖縄の大動脈の国道は何号線？",
-                options: ["国道58号線", "国道330号線", "国道329号線"],
-                answerIndex: 0,
-                hint: "💡 ヒント：沖縄本島を南北に縦断するメインストリートだよ！"
+                hint: "💡 ヒント：戦前に沖縄を走っていた「ケービン」と呼ばれた鉄道だよ！"
             }
         }
     },
     manmi: {
-        id: "manmi", areaId: "yanbaru_east", name: "島豚七輪焼 満味", cat: "居酒屋",
-        desc: "国道58号を東へ進んだ伊差川エリアにある、古民家風のやんばる島豚七輪焼の名店！",
-        x: 685, y: 525, unlocked: false, visited: false, cleared: false,
-        adjacentSpots: ["neopark", "shokudo_shurei"],
+        id: "manmi", areaId: "yanbaru_east", name: "満味", cat: "飲食店",
+        desc: "やんばる島豚あぐーや新鮮なホルモンが楽しめる名護の人気焼肉店！",
+        x: 680, y: 420, unlocked: false, visited: false, cleared: false,
+        adjacentSpots: ["neopark"],
         character: {
-            name: "七輪の達人", avatar: "🔥",
-            intro: "「古民家の座敷で、やんばる島豚の希少部位を七輪でじっくり焼き上げよう！」",
+            name: "満味マスター", avatar: "🔥",
+            intro: "「七輪で焼くこだわりのお肉は絶品だよ！クイズに挑戦してみてね！」",
             quiz: {
-                question: "【もんだい】沖縄の豚肉文化を表す有名なことわざ『豚は〇〇以外全部食べる』の〇〇とは？",
-                options: ["しっぽ", "鳴き声", "毛"],
-                answerIndex: 1,
-                hint: "💡 ヒント：音や声以外、命の恵みをすべて感謝していただくという意味だよ！"
-            }
-        }
-    },
-    shokudo_shurei: {
-        id: "shokudo_shurei", areaId: "yanbaru_east", name: "食堂 守礼", cat: "飲食店",
-        desc: "満味のすぐ北東、国道58号沿いにある地元客で賑わう老舗ローカル食堂！",
-        x: 825, y: 425, unlocked: false, visited: false, cleared: false,
-        adjacentSpots: ["manmi"],
-        character: {
-            name: "シュレイおばぁ", avatar: "🍲",
-            intro: "「お腹いっぱい食べて、やんばる・東海岸の冒険を締めくくってね！」",
-            quiz: {
-                question: "【もんだい】沖縄の食堂で「ちゃんぷるー」と一緒に並ぶ定番メニュー「ちゃんぽん」の上に載っているのは？",
-                options: ["中華麺", "野菜炒めの卵とじ", "トンカツ"],
-                answerIndex: 1,
-                hint: "💡 ヒント：沖縄のちゃんぽんは「麺」ではなく「ご飯」の上に乗っているよ！"
+                question: "【もんだい】名護市が位置する沖縄本島北部の豊かな森が広がる地域を何と呼ぶ？",
+                options: ["やんばる（山原）", "ちゅらうみ", "首里"],
+                answerIndex: 0,
+                hint: "💡 ヒント：ヤンバルクイナでも有名な自然豊かな地域名だよ！"
             }
         }
     }
 };
 
-// 3. 状態管理
-let currentMode = "world";
+// 3. ゲーム状態
 let currentAreaId = null;
-
-let camera = { x: 0, y: 0, zoom: 1.0 };
-let isDragging = false;
-let hasMovedDuringDrag = false;
-let dragStartMouse = { x: 0, y: 0 };
-let startDragCamera = { x: 0, y: 0 };
-
-let playerPos = { x: SPOTS_DATA.meio.x, y: SPOTS_DATA.meio.y };
-let currentSpotId = "meio";
-let selectedSpot = null;
+let currentSpotId = null;
+let selectedSpotId = null;
 let isMoving = false;
-let movePath = [];
-let currentPathIndex = 0;
+let playerPos = { x: 0, y: 0 };
 
-let mapBgImage = new Image();
-let isImageLoaded = false;
+// Canvas操作用
+let canvas, ctx;
+let mapImg = new Image();
+let mapImageLoaded = false;
+let scale = 1;
+let offsetX = 0;
+let offsetY = 0;
+let isDragging = false;
+let dragMoved = false;
+let dragStartX = 0;
+let dragStartY = 0;
 
-// 候補リストを順番に試し、見つからなければフォールバック＆ログ通知する画像ローダー
-function loadMapImageFromList(candidateList, index = 0) {
-    if (!candidateList || index >= candidateList.length) {
-        const fallback = new Image();
-        fallback.onload = () => {
-            mapBgImage = fallback;
-            isImageLoaded = true;
-        };
-        fallback.src = 'map_background.png';
+// 4. 初期化
+window.addEventListener("DOMContentLoaded", () => {
+    const startBtn = document.getElementById("start-btn");
+    const backBtn = document.getElementById("back-to-world-btn");
+    const visitBtn = document.getElementById("visit-btn");
 
-        const log = document.getElementById('log-message');
-        if (log && candidateList && candidateList[0] !== 'map_background.png') {
-            log.innerText = `▼ ⚠️ 画像「${candidateList[0]}」を frontend フォルダに保存すると専用マップに切り替わります！`;
-        }
-        return;
+    canvas = document.getElementById("map-canvas");
+    if (canvas) {
+        ctx = canvas.getContext("2d");
+        setupCanvasEvents();
     }
 
-    const path = candidateList[index];
-    const img = new Image();
-    img.onload = () => {
-        mapBgImage = img;
-        isImageLoaded = true;
-    };
-    img.onerror = () => {
-        loadMapImageFromList(candidateList, index + 1);
-    };
-    img.src = `${path}?v=${Date.now()}`;
-}
-
-loadMapImageFromList(['map_background.png']);
-
-function clampCamera() {
-    const minZoom = 1.0;
-    if (camera.zoom < minZoom) camera.zoom = minZoom;
-
-    const maxOffsetX = 0;
-    const minOffsetX = canvas.width - 1024 * camera.zoom;
-    const maxOffsetY = 0;
-    const minOffsetY = canvas.height - 750 * camera.zoom;
-
-    camera.x = Math.min(maxOffsetX, Math.max(minOffsetX, camera.x));
-    camera.y = Math.min(maxOffsetY, Math.max(minOffsetY, camera.y));
-}
-
-function updateQuestTracker() {
-    const allSpots = Object.values(SPOTS_DATA);
-    const clearedSpots = allSpots.filter(s => s.cleared);
-    const clearEl = document.getElementById('clear-count');
-    const totalEl = document.getElementById('total-count');
-    if (clearEl && totalEl) {
-        clearEl.innerText = clearedSpots.length;
-        totalEl.innerText = allSpots.length;
-    }
-}
-
-function drawFallbackRpgTerrain() {
-    ctx.fillStyle = '#4ade80';
-    ctx.fillRect(0, 0, 1024, 750);
-
-    ctx.fillStyle = '#38bdf8';
-    ctx.beginPath();
-    ctx.moveTo(0, 260);
-    ctx.quadraticCurveTo(220, 420, 420, 750);
-    ctx.lineTo(0, 750);
-    ctx.closePath();
-    ctx.fill();
-}
-
-// 4. マップ描画メインループ
-function drawMap() {
-    clampCamera();
-    ctx.save();
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    ctx.translate(camera.x, camera.y);
-    ctx.scale(camera.zoom, camera.zoom);
-
-    if (isImageLoaded) {
-        ctx.drawImage(mapBgImage, 0, 0, 1024, 750);
-    } else {
-        drawFallbackRpgTerrain();
-    }
-
-    if (currentMode === "world") {
-        drawWorldMap();
-    } else {
-        drawAreaMap();
-    }
-
-    ctx.restore();
-    requestAnimationFrame(drawMap);
-}
-
-function drawWorldMap() {
-    Object.values(AREAS_DATA).forEach(area => {
-        ctx.beginPath();
-        ctx.arc(area.x, area.y, 32, 0, Math.PI * 2);
-        
-        ctx.fillStyle = area.unlocked ? '#0284c7' : '#64748b';
-        ctx.fill();
-        ctx.lineWidth = 4;
-        ctx.strokeStyle = area.unlocked ? '#ffd93d' : '#cbd5e1';
-        ctx.stroke();
-
-        ctx.font = '24px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(area.unlocked ? "🏰" : "🔒", area.x, area.y);
-
-        ctx.font = 'bold 16px "DotGothic16", sans-serif';
-        const textWidth = ctx.measureText(area.name).width;
-        ctx.fillStyle = 'rgba(24, 35, 70, 0.92)';
-        ctx.fillRect(area.x - textWidth / 2 - 10, area.y + 38, textWidth + 20, 26);
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(area.x - textWidth / 2 - 10, area.y + 38, textWidth + 20, 26);
-
-        ctx.fillStyle = area.unlocked ? '#ffd93d' : '#cbd5e1';
-        ctx.fillText(area.name, area.x, area.y + 51);
-    });
-}
-
-function drawAreaMap() {
-    drawRoads();
-
-    Object.values(SPOTS_DATA).forEach(spot => {
-        if (spot.areaId !== currentAreaId) return;
-
-        ctx.beginPath();
-        ctx.arc(spot.x, spot.y, 19, 0, Math.PI * 2);
-
-        if (spot.cleared) {
-            ctx.fillStyle = '#eab308';
-        } else if (spot.visited) {
-            ctx.fillStyle = '#22c55e';
-        } else if (spot.unlocked) {
-            ctx.fillStyle = '#3b82f6';
-        } else {
-            ctx.fillStyle = '#64748b';
-        }
-        ctx.fill();
-        ctx.lineWidth = 3.5;
-        ctx.strokeStyle = spot.id === selectedSpot?.id ? '#ffd93d' : '#ffffff';
-        ctx.stroke();
-
-        ctx.font = '15px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        let icon = "🔒";
-        if (spot.cleared) icon = "⭐";
-        else if (spot.visited) icon = "✅";
-        else if (spot.unlocked) icon = "📍";
-        ctx.fillText(icon, spot.x, spot.y);
-
-        ctx.font = 'bold 13px "DotGothic16", sans-serif';
-        const textWidth = ctx.measureText(spot.name).width;
-        ctx.fillStyle = 'rgba(15, 23, 42, 0.9)';
-        ctx.fillRect(spot.x - textWidth / 2 - 6, spot.y + 22, textWidth + 12, 20);
-        ctx.strokeStyle = spot.id === selectedSpot?.id ? '#ffd93d' : '#94a3b8';
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(spot.x - textWidth / 2 - 6, spot.y + 22, textWidth + 12, 20);
-
-        ctx.fillStyle = spot.id === selectedSpot?.id ? '#ffd93d' : '#ffffff';
-        ctx.fillText(spot.name, spot.x, spot.y + 32);
-    });
-
-    if (SPOTS_DATA[currentSpotId]?.areaId === currentAreaId) {
-        updatePlayerPosition();
-        ctx.font = '28px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText("🚶‍♂️", playerPos.x, playerPos.y - 16);
-    }
-}
-
-function drawRoads() {
-    ctx.lineWidth = 3.5;
-    ctx.setLineDash([6, 6]);
-    let drawnPairs = new Set();
-
-    Object.values(SPOTS_DATA).forEach(spot => {
-        if (spot.areaId !== currentAreaId) return;
-
-        spot.adjacentSpots.forEach(adjId => {
-            let targetSpot = SPOTS_DATA[adjId];
-            if (!targetSpot || targetSpot.areaId !== currentAreaId) return;
-
-            let pairKey = [spot.id, adjId].sort().join('-');
-            if (!drawnPairs.has(pairKey)) {
-                drawnPairs.add(pairKey);
-
-                if (spot.unlocked && targetSpot.unlocked) {
-                    ctx.strokeStyle = '#ffd93d';
-                } else {
-                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
-                }
-
-                ctx.beginPath();
-                ctx.moveTo(spot.x, spot.y);
-                ctx.lineTo(targetSpot.x, targetSpot.y);
-                ctx.stroke();
-            }
-        });
-    });
-    ctx.setLineDash([]);
-}
-
-// 未クリアのスポットは「中継地点」として通り抜けできない最短ルート探索
-function findShortestPath(startId, targetId) {
-    let distances = {};
-    let previous = {};
-    let unvisited = new Set();
-
-    Object.values(SPOTS_DATA).forEach(s => {
-        if (s.areaId !== currentAreaId) return;
-        if (s.id === startId || s.id === targetId || s.cleared) {
-            if (s.unlocked) {
-                distances[s.id] = Infinity;
-                previous[s.id] = null;
-                unvisited.add(s.id);
-            }
-        }
-    });
-
-    if (!unvisited.has(startId) || !unvisited.has(targetId)) return null;
-    distances[startId] = 0;
-
-    while (unvisited.size > 0) {
-        let currentId = null;
-        let minDist = Infinity;
-        unvisited.forEach(id => {
-            if (distances[id] < minDist) {
-                minDist = distances[id];
-                currentId = id;
-            }
-        });
-
-        if (currentId === null || currentId === targetId) break;
-        unvisited.delete(currentId);
-
-        const currSpot = SPOTS_DATA[currentId];
-        currSpot.adjacentSpots.forEach(neighborId => {
-            if (!unvisited.has(neighborId)) return;
-            const neighbor = SPOTS_DATA[neighborId];
-            const edgeWeight = Math.hypot(neighbor.x - currSpot.x, neighbor.y - currSpot.y);
-            const alt = distances[currentId] + edgeWeight;
-            if (alt < distances[neighborId]) {
-                distances[neighborId] = alt;
-                previous[neighborId] = currentId;
-            }
-        });
-    }
-
-    let path = [];
-    let curr = targetId;
-    while (curr !== null) {
-        path.unshift(SPOTS_DATA[curr]);
-        curr = previous[curr];
-    }
-
-    return path.length > 1 ? path : null;
-}
-
-function updatePlayerPosition() {
-    if (!isMoving || movePath.length === 0) return;
-
-    let targetNode = movePath[currentPathIndex];
-    const dx = targetNode.x - playerPos.x;
-    const dy = targetNode.y - playerPos.y;
-    const dist = Math.sqrt(dx * dx + dy * dy);
-
-    const speed = 7;
-
-    if (dist > speed) {
-        playerPos.x += (dx / dist) * speed;
-        playerPos.y += (dy / dist) * speed;
-    } else {
-        playerPos.x = targetNode.x;
-        playerPos.y = targetNode.y;
-        
-        currentPathIndex++;
-        if (currentPathIndex >= movePath.length) {
-            isMoving = false;
-            onPlayerArrived();
-        }
-    }
-}
-
-function onPlayerArrived() {
-    currentSpotId = selectedSpot.id;
-    selectedSpot.visited = true;
-
-    const log = document.getElementById('log-message');
-    log.innerText = `▼ ${selectedSpot.name} に とうちゃくした！クイズに ちょうせんしよう！`;
-
-    showCharacterQuizUI(selectedSpot);
-    renderNodes();
-}
-
-function showCharacterQuizUI(spot) {
-    const quizBox = document.getElementById('quiz-box');
-    
-    if (!spot || !spot.character || spot.id !== currentSpotId) {
-        quizBox.style.display = "none";
-        return;
-    }
-
-    quizBox.style.display = "block";
-
-    const char = spot.character;
-    document.getElementById('char-avatar').innerText = char.avatar;
-    document.getElementById('char-name').innerText = char.name;
-    document.getElementById('char-status').innerText = spot.cleared ? "⭐ クリア済み" : "🔒 クイズ挑戦中";
-    document.getElementById('char-message').innerText = spot.cleared ? `「${spot.name}のクイズ正解おめでとう！すっかり仲良しだね！」` : char.intro;
-
-    const questionText = document.getElementById('quiz-question');
-    const buttonsContainer = document.getElementById('quiz-buttons');
-
-    questionText.innerText = char.quiz.question;
-    buttonsContainer.innerHTML = "";
-
-    char.quiz.options.forEach((optText, index) => {
-        const btn = document.createElement('button');
-        btn.className = 'quiz-btn';
-        btn.innerHTML = `<span class="cursor-icon">👉</span> ${index + 1}. ${optText}`;
-
-        if (spot.cleared) {
-            btn.disabled = true;
-            btn.style.opacity = "0.6";
-        } else {
-            btn.addEventListener('click', () => handleQuizAnswer(spot, index));
-        }
-
-        buttonsContainer.appendChild(btn);
-    });
-}
-
-function handleQuizAnswer(spot, selectedIndex) {
-    const char = spot.character;
-    const msg = document.getElementById('char-message');
-    const log = document.getElementById('log-message');
-
-    if (selectedIndex === char.quiz.answerIndex) {
-        spot.cleared = true;
-        msg.innerText = `🎉「だいせいかい！みごとだね！あたらしい ルートを かいほうするよ！」`;
-        log.innerText = `▼ クイズクリア！${spot.name} しゅうへんの あたらしい みちが ひらかれた！`;
-
-        spot.adjacentSpots.forEach(adjId => {
-            if (SPOTS_DATA[adjId]) {
-                SPOTS_DATA[adjId].unlocked = true;
-            }
-        });
-
+    // ゲームスタート → メイン画面（ワールドマップ）へ
+    startBtn.addEventListener("click", () => {
+        document.getElementById("start-screen").classList.add("hidden");
+        document.getElementById("game-screen").classList.remove("hidden");
         updateQuestTracker();
-        checkAreaClear();
-        showCharacterQuizUI(spot);
-        renderNodes();
-        checkAllClear();
-    } else {
-        msg.innerText = `❌「おしい！ざんねん！…でも あきらめないで！\n${char.quiz.hint}」`;
-        log.innerText = "▼ ヒントを さんこうに もういちど えらんでみよう！";
-    }
+        showWorldMap();
+    });
+
+    // ワールドマップへ戻る
+    backBtn.addEventListener("click", () => {
+        if (isMoving) return;
+        showWorldMap();
+    });
+
+    // 「この場所へ移動する」ボタン
+    visitBtn.addEventListener("click", () => {
+        if (!selectedSpotId) return;
+        moveToSpot(selectedSpotId);
+    });
+});
+
+// 5. 全体クエスト進捗更新
+function updateQuestTracker() {
+    const allSpots = Object.values(SPOTS);
+    const clearedCount = allSpots.filter(s => s.cleared).length;
+    document.getElementById("quest-tracker").textContent = `⭐ クリア: ${clearedCount} / ${allSpots.length}`;
 }
 
-function checkAreaClear() {
-    const currentAreaSpots = Object.values(SPOTS_DATA).filter(s => s.areaId === currentAreaId);
-    const isAreaCleared = currentAreaSpots.every(s => s.cleared);
-
-    if (isAreaCleared) {
-        if (currentAreaId === "meio_north" && !AREAS_DATA.downtown.unlocked) {
-            AREAS_DATA.downtown.unlocked = true;
-            setTimeout(() => {
-                alert("🎉【名桜・為又エリア コンプリート！】\n「市街地・21世紀の森エリア」が かいほうされました！\nワールドマップへ もどって つぎの エリアへ すすみましょう！");
-            }, 300);
-        } else if (currentAreaId === "downtown" && !AREAS_DATA.yanbaru_east.unlocked) {
-            AREAS_DATA.yanbaru_east.unlocked = true;
-            setTimeout(() => {
-                alert("🎉【市街地エリア コンプリート！】\n「やんばる・東海岸エリア」が かいほうされました！\nワールドマップへ もどって つぎの エリアへ すすみましょう！");
-            }, 300);
-        }
-    }
+function setLog(msg) {
+    document.getElementById("log-message").textContent = msg;
 }
 
-function checkAllClear() {
-    const allSpots = Object.values(SPOTS_DATA);
-    const clearedSpots = allSpots.filter(s => s.cleared);
-
-    if (clearedSpots.length === allSpots.length) {
-        setTimeout(() => {
-            alert("🏆 【ぜんスポット コンプリート！】\nおめでとうございます！名護市の すべての クイズを クリアしました！\nあなたは りっぱな「名護マスター」です！");
-        }, 500);
-    }
-}
-
-function enterArea(areaId) {
-    const areaInfo = AREAS_DATA[areaId];
-
-    if (!areaInfo.unlocked) {
-        alert(`🔒 「${areaInfo.name}」は まだ かいほうされていません！てまえの エリアを すべて クリアしてください！`);
-        return;
-    }
-
-    currentMode = "area";
-    currentAreaId = areaId;
-
-    const entrySpot = SPOTS_DATA[areaInfo.entrySpotId];
-
-    camera = { x: 0, y: 0, zoom: 1.0 };
-
-    if (entrySpot) {
-        currentSpotId = entrySpot.id;
-        playerPos = { x: entrySpot.x, y: entrySpot.y };
-        selectedSpot = entrySpot;
-    }
-
-    updateUIHeader();
-    selectSpot(currentSpotId);
-    loadMapImageFromList(areaInfo.bgCandidates);
-}
-
-function returnToWorldMap() {
-    currentMode = "world";
+// 6. ワールドマップ画面表示
+function showWorldMap() {
     currentAreaId = null;
-    selectedSpot = null;
-    isMoving = false;
+    selectedSpotId = null;
 
-    loadMapImageFromList(['map_background.png']);
-    camera = { x: 0, y: 0, zoom: 1.0 };
+    document.getElementById("map-section-title").textContent = "🗺️ 名護全域ワールドマップ";
+    document.getElementById("back-to-world-btn").classList.add("hidden");
+    document.getElementById("world-map-view").classList.remove("hidden");
+    document.getElementById("area-map-view").classList.add("hidden");
 
-    updateUIHeader();
+    document.getElementById("spot-name").textContent = "エリアを選択してください";
+    document.getElementById("spot-desc").textContent = "左のワールドマップから冒険したいエリアを選んでクリックしよう！";
+    document.getElementById("spot-actions").style.display = "none";
+    document.getElementById("quiz-box").style.display = "none";
+    setLog("どのエリアから冒険しようかな？");
 
-    document.getElementById('spot-name').innerText = "エリアを えらんでください";
-    document.getElementById('spot-desc').innerText = "マップ上の 🏰 アイコンをタップして、ぼうけんする エリアを えらんでください。";
-    document.getElementById('spot-actions').style.display = "none";
-    document.getElementById('quiz-box').style.display = "none";
-    document.getElementById('node-list').innerHTML = "";
-    document.getElementById('log-message').innerText = "▼ ワールドマップに もどりました。";
+    const worldView = document.getElementById("world-map-view");
+    worldView.innerHTML = "";
+
+    Object.values(AREAS).forEach(area => {
+        const areaSpots = Object.values(SPOTS).filter(s => s.areaId === area.id);
+        const clearedCount = areaSpots.filter(s => s.cleared).length;
+
+        const card = document.createElement("div");
+        card.className = "world-card";
+        card.innerHTML = `
+            <p class="world-card-title">${area.icon} ${area.name}</p>
+            <p class="world-card-desc">${area.desc}</p>
+            <span class="world-card-badge">クリア: ${clearedCount} / ${areaSpots.length}</span>
+        `;
+        card.addEventListener("click", () => enterArea(area.id));
+        worldView.appendChild(card);
+    });
 }
 
-function selectSpot(spotId) {
-    if (isMoving) return;
+// 7. エリアマップへ遷移
+function enterArea(areaId) {
+    const area = AREAS[areaId];
+    if (!area) return;
 
-    selectedSpot = SPOTS_DATA[spotId];
-    renderNodes();
+    currentAreaId = areaId;
+    currentSpotId = area.startSpotId;
+    selectedSpotId = area.startSpotId;
+    playerPos = { x: SPOTS[currentSpotId].x, y: SPOTS[currentSpotId].y };
+    mapImageLoaded = false;
 
-    document.getElementById('spot-name').innerText = selectedSpot.name;
-    document.getElementById('spot-desc').innerText = selectedSpot.desc;
-    document.getElementById('spot-actions').style.display = "block";
-    document.getElementById('log-message').innerText = `▼ 「${selectedSpot.name}」を せんたくちゅう。`;
+    document.getElementById("map-section-title").textContent = `${area.icon} ${area.name}`;
+    document.getElementById("back-to-world-btn").classList.remove("hidden");
+    document.getElementById("world-map-view").classList.add("hidden");
+    document.getElementById("area-map-view").classList.remove("hidden");
 
-    showCharacterQuizUI(selectedSpot);
+    renderNodeList();
+    selectSpot(currentSpotId, true);
+
+    mapImg = new Image();
+    mapImg.onload = () => {
+        mapImageLoaded = true;
+        fitMapToCanvas();
+        draw();
+    };
+    mapImg.onerror = () => {
+        mapImageLoaded = false;
+        fitMapToCanvas();
+        draw();
+    };
+    mapImg.src = area.mapImage;
 }
 
-function updateUIHeader() {
-    const mapSection = document.getElementById('map-section');
-    let backBtn = document.getElementById('back-world-btn');
-
-    if (currentMode === "area") {
-        if (!backBtn) {
-            backBtn = document.createElement('button');
-            backBtn.id = 'back-world-btn';
-            backBtn.className = 'rpg-action-btn';
-            backBtn.style.marginBottom = '12px';
-            backBtn.style.background = '#0284c7';
-            backBtn.innerHTML = `<span class="cursor-icon">👉</span> 🗺️ ワールドマップへ もどる`;
-            backBtn.addEventListener('click', returnToWorldMap);
-            mapSection.insertBefore(backBtn, mapSection.children[1]);
-        }
-        backBtn.style.display = "flex";
-    } else {
-        if (backBtn) backBtn.style.display = "none";
-    }
-}
-
-document.getElementById('visit-btn').addEventListener('click', () => {
-    if (!selectedSpot || isMoving) return;
-
-    if (currentSpotId === selectedSpot.id) {
-        document.getElementById('log-message').innerText = "▼ すでに そのばしょに います！クイズに こたえよう！";
-        return;
-    }
-
-    if (!selectedSpot.unlocked) {
-        document.getElementById('log-message').innerText = `▼ 🔒【${selectedSpot.name}】は まだ かいほうされていません！ちかくの クイズに こたえよう！`;
-        return;
-    }
-
-    const path = findShortestPath(currentSpotId, selectedSpot.id);
-
-    if (path && path.length > 1) {
-        movePath = path.slice(1);
-        currentPathIndex = 0;
-        isMoving = true;
-        document.getElementById('log-message').innerText = `▼ 🚶‍♂️ ${selectedSpot.name} に むかって いどうちゅう...`;
-    } else {
-        document.getElementById('log-message').innerText = "▼ ⚠️ とちゅうの スポットが みクリアのため とおりぬけ できません！";
-        alert("途中のスポットがまだ未クリアです！先に途中のスポットへ移動してクイズに正解してください！");
-    }
-});
-
-document.getElementById('bonus-btn').addEventListener('click', () => {
-    if (!selectedSpot) return;
-
-    const log = document.getElementById('log-message');
-    log.innerText = "▼ 📍 げんざいちの GPSを しゅとくちゅう...";
-
-    if (!navigator.geolocation) {
-        log.innerText = "▼ ❌ おつかいの ブラウザは GPSに たいおうしていません。";
-        return;
-    }
-
-    navigator.geolocation.getCurrentPosition(
-        async (position) => {
-            try {
-                const response = await fetch(`${API_BASE_URL}/api/checkin`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        spot_id: selectedSpot.id,
-                        lat: position.coords.latitude,
-                        lon: position.coords.longitude
-                    })
-                });
-
-                const result = await response.json();
-                if (result.success) {
-                    log.innerText = `▼ 🎁 【げんちとくてんGET！】${result.message}`;
-                } else {
-                    log.innerText = `▼ ❌ ${result.message}`;
-                }
-            } catch (err) {
-                log.innerText = "▼ エラー: サーバーと つうしんできませんでした。";
-            }
-        },
-        (error) => {
-            log.innerText = "▼ GPSしゅとくしっぱい: " + error.message;
-        }
-    );
-});
-
-function renderNodes() {
-    const nodeList = document.getElementById('node-list');
+// 8. スポットボタン一覧
+function renderNodeList() {
+    const nodeList = document.getElementById("node-list");
     nodeList.innerHTML = "";
 
-    if (currentMode !== "area") return;
+    const areaSpots = Object.values(SPOTS).filter(s => s.areaId === currentAreaId);
+    areaSpots.forEach(s => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "node-btn";
+        if (!s.unlocked) btn.classList.add("locked");
+        if (s.id === selectedSpotId) btn.classList.add("active");
 
-    Object.values(SPOTS_DATA).forEach(spot => {
-        if (spot.areaId !== currentAreaId) return;
-
-        const btn = document.createElement('button');
-        btn.className = `node-btn ${!spot.unlocked ? 'locked' : ''} ${selectedSpot?.id === spot.id ? 'active' : ''}`;
-        
-        let icon = "🔒 ";
-        if (spot.cleared) icon = "⭐ ";
-        else if (spot.visited) icon = "✅ ";
-        else if (spot.unlocked) icon = "📍 ";
-
-        btn.innerText = `${icon}${spot.name}`;
-
-        if (spot.unlocked) {
-            btn.addEventListener('click', () => selectSpot(spot.id));
-        }
-
+        const icon = s.cleared ? "⭐" : s.unlocked ? "●" : "🔒";
+        btn.textContent = `${icon} ${s.name}`;
+        btn.addEventListener("click", () => {
+            if (!s.unlocked) {
+                setLog(`🔒 「${s.name}」はまだ解放されていないよ！前のスポットのクイズをクリアしよう！`);
+                return;
+            }
+            selectSpot(s.id, false);
+        });
         nodeList.appendChild(btn);
     });
 }
 
-// 6. ドラッグ＆ズーム＆直接タップ
-canvas.addEventListener('mousedown', (e) => {
-    isDragging = true;
-    hasMovedDuringDrag = false;
-    dragStartMouse = { x: e.clientX, y: e.clientY };
-    startDragCamera = { x: e.clientX - camera.x, y: e.clientY - camera.y };
-});
+// 9. スポット選択（右パネル更新）
+function selectSpot(spotId, autoOpenQuiz) {
+    const spot = SPOTS[spotId];
+    if (!spot) return;
 
-window.addEventListener('mousemove', (e) => {
-    if (isDragging) {
-        const dx = Math.abs(e.clientX - dragStartMouse.x);
-        const dy = Math.abs(e.clientY - dragStartMouse.y);
-        if (dx > 5 || dy > 5) {
-            hasMovedDuringDrag = true;
-        }
-        camera.x = e.clientX - startDragCamera.x;
-        camera.y = e.clientY - startDragCamera.y;
-    }
-});
+    selectedSpotId = spotId;
+    renderNodeList();
+    draw();
 
-window.addEventListener('mouseup', () => {
-    isDragging = false;
-});
+    document.getElementById("spot-name").textContent = `${spot.name}（${spot.cat}）`;
+    document.getElementById("spot-desc").textContent = spot.desc;
+    document.getElementById("spot-actions").style.display = "block";
 
-canvas.addEventListener('wheel', (e) => {
-    e.preventDefault();
-    const zoomFactor = 1.1;
-    if (e.deltaY < 0) {
-        camera.zoom = Math.min(camera.zoom * zoomFactor, 2.2);
+    if (currentSpotId === spotId || autoOpenQuiz) {
+        showQuizBox(spot);
+        setLog(`📍 「${spot.name}」に到着中！クイズにチャレンジしよう！`);
     } else {
-        camera.zoom = Math.max(camera.zoom / zoomFactor, 1.0);
+        document.getElementById("quiz-box").style.display = "none";
+        setLog(`▶ 「この場所へ移動する」を押すと「${spot.name}」へ向かいます。`);
     }
-});
-
-canvas.addEventListener('click', (e) => {
-    if (hasMovedDuringDrag) return;
-
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
-
-    const canvasX = (e.clientX - rect.left) * scaleX;
-    const canvasY = (e.clientY - rect.top) * scaleY;
-
-    const worldX = (canvasX - camera.x) / camera.zoom;
-    const worldY = (canvasY - camera.y) / camera.zoom;
-
-    if (currentMode === "world") {
-        let closestArea = null;
-        let minDist = 75;
-        Object.values(AREAS_DATA).forEach(area => {
-            const dist = Math.sqrt((worldX - area.x) ** 2 + (worldY - area.y) ** 2);
-            if (dist <= minDist) {
-                minDist = dist;
-                closestArea = area;
-            }
-        });
-        if (closestArea) {
-            enterArea(closestArea.id);
-        }
-    } else {
-        let closestSpot = null;
-        let minDist = 75;
-        Object.values(SPOTS_DATA).forEach(spot => {
-            if (spot.areaId !== currentAreaId) return;
-            const dist = Math.sqrt((worldX - spot.x) ** 2 + (worldY - spot.y) ** 2);
-            if (dist <= minDist) {
-                minDist = dist;
-                closestSpot = spot;
-            }
-        });
-        if (closestSpot) {
-            selectSpot(closestSpot.id);
-        }
-    }
-});
-
-// モード選択スタート
-function startGame(gpsMode) {
-    isGpsMode = gpsMode;
-
-    const startScreen = document.getElementById('start-screen');
-    const gameScreen = document.getElementById('game-screen');
-    const modeBadge = document.getElementById('mode-badge');
-    const bonusBtn = document.getElementById('bonus-btn');
-
-    if (isGpsMode) {
-        modeBadge.innerText = "📍 リアル周遊モード";
-        modeBadge.style.background = "#ea580c";
-        bonusBtn.style.display = "flex";
-    } else {
-        modeBadge.innerText = "🎮 バーチャル周遊モード";
-        modeBadge.style.background = "#0284c7";
-        bonusBtn.style.display = "none";
-    }
-
-    startScreen.classList.add('fade-out');
-
-    setTimeout(() => {
-        startScreen.classList.add('hidden');
-        gameScreen.classList.remove('hidden');
-
-        updateQuestTracker();
-        returnToWorldMap();
-        drawMap();
-    }, 400);
 }
 
-document.getElementById('start-virtual-btn').addEventListener('click', () => startGame(false));
-document.getElementById('start-real-btn').addEventListener('click', () => startGame(true));
+// 10. キャラクター会話・3択クイズ表示
+function showQuizBox(spot) {
+    document.getElementById("quiz-box").style.display = "block";
+    document.getElementById("char-avatar").textContent = spot.character.avatar;
+    document.getElementById("char-name").textContent = spot.character.name;
+    document.getElementById("char-status").textContent = spot.cleared ? "⭐ クリア済み" : "未クリア";
+    document.getElementById("char-message").textContent = spot.character.intro;
+    document.getElementById("quiz-question").textContent = spot.character.quiz.question;
+
+    const btnContainer = document.getElementById("quiz-buttons");
+    btnContainer.innerHTML = "";
+    spot.character.quiz.options.forEach((opt, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "quiz-btn";
+        btn.innerHTML = `<span class="cursor-icon">▶</span><span>${opt}</span>`;
+        btn.addEventListener("click", () => checkAnswer(spot, idx));
+        btnContainer.appendChild(btn);
+    });
+}
+
+function checkAnswer(spot, selectedIndex) {
+    if (selectedIndex === spot.character.quiz.answerIndex) {
+        spot.cleared = true;
+        let unlockedNames = [];
+        for (const nextId of spot.adjacentSpots || []) {
+            if (SPOTS[nextId] && !SPOTS[nextId].unlocked) {
+                SPOTS[nextId].unlocked = true;
+                unlockedNames.push(SPOTS[nextId].name);
+            }
+        }
+        document.getElementById("char-status").textContent = "⭐ クリア済み";
+        document.getElementById("char-message").textContent =
+            unlockedNames.length > 0
+                ? `「大正解！『${unlockedNames.join("』『")}』への道が開かれたよ！」`
+                : "「大正解！さすが名護マスターだね！」";
+        setLog(`🎉 「${spot.name}」のクイズに正解しました！`);
+        updateQuestTracker();
+        renderNodeList();
+        draw();
+    } else {
+        document.getElementById("char-message").textContent = `「おしい！もう一度考えてみてね！」 ${spot.character.quiz.hint}`;
+        setLog(spot.character.quiz.hint);
+    }
+}
+
+// 11. BFS最短ルート探索 & 🚶‍♂️移動アニメーション
+function findPath(startId, targetId) {
+    const queue = [[startId]];
+    const visited = new Set([startId]);
+
+    while (queue.length > 0) {
+        const path = queue.shift();
+        const node = path[path.length - 1];
+        if (node === targetId) return path;
+
+        const spot = SPOTS[node];
+        if (!spot || !spot.adjacentSpots) continue;
+
+        for (const nextId of spot.adjacentSpots) {
+            const nextSpot = SPOTS[nextId];
+            if (!nextSpot || nextSpot.areaId !== currentAreaId) continue;
+            if (!nextSpot.unlocked && nextId !== targetId) continue;
+            if (!visited.has(nextId)) {
+                visited.add(nextId);
+                queue.push([...path, nextId]);
+            }
+        }
+    }
+    return null;
+}
+
+function moveToSpot(targetId) {
+    if (isMoving) return;
+    const target = SPOTS[targetId];
+    if (!target || !target.unlocked) return;
+
+    if (targetId === currentSpotId) {
+        showQuizBox(target);
+        return;
+    }
+
+    const path = findPath(currentSpotId, targetId);
+    if (!path || path.length < 2) {
+        currentSpotId = targetId;
+        playerPos = { x: target.x, y: target.y };
+        draw();
+        showQuizBox(target);
+        return;
+    }
+
+    isMoving = true;
+    setLog(`🚶‍♂️ 「${target.name}」へ移動中...`);
+    let stepIndex = 1;
+
+    function animateStep() {
+        if (stepIndex >= path.length) {
+            currentSpotId = targetId;
+            target.visited = true;
+            isMoving = false;
+            draw();
+            showQuizBox(target);
+            setLog(`✨ 「${target.name}」に到着しました！`);
+            return;
+        }
+
+        const from = SPOTS[path[stepIndex - 1]];
+        const to = SPOTS[path[stepIndex]];
+        const startTime = performance.now();
+        const duration = 500;
+
+        function frame(now) {
+            const t = Math.min((now - startTime) / duration, 1);
+            playerPos.x = from.x + (to.x - from.x) * t;
+            playerPos.y = from.y + (to.y - from.y) * t;
+            draw();
+
+            if (t < 1) {
+                requestAnimationFrame(frame);
+            } else {
+                stepIndex++;
+                animateStep();
+            }
+        }
+        requestAnimationFrame(frame);
+    }
+
+    animateStep();
+}
+
+// 12. Canvas描画
+function fitMapToCanvas() {
+    const area = AREAS[currentAreaId];
+    const scaleX = canvas.width / area.width;
+    const scaleY = canvas.height / area.height;
+    scale = Math.min(scaleX, scaleY);
+    offsetX = (canvas.width - area.width * scale) / 2;
+    offsetY = (canvas.height - area.height * scale) / 2;
+}
+
+function draw() {
+    if (!ctx || !canvas || !currentAreaId) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.save();
+    ctx.translate(offsetX, offsetY);
+    ctx.scale(scale, scale);
+
+    const area = AREAS[currentAreaId];
+    if (mapImageLoaded) {
+        ctx.drawImage(mapImg, 0, 0, area.width, area.height);
+    } else {
+        ctx.fillStyle = "#14532d";
+        ctx.fillRect(0, 0, area.width, area.height);
+        ctx.fillStyle = "#bbf7d0";
+        ctx.font = "bold 20px 'DotGothic16', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(`マップ画像 (${area.mapImage}) を配置すると背景が表示されます`, area.width / 2, 48);
+    }
+
+    // ルート線（黄色破線）
+    const areaSpots = Object.values(SPOTS).filter(s => s.areaId === currentAreaId);
+    ctx.setLineDash([8, 6]);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(255, 217, 61, 0.9)";
+    const drawnPairs = new Set();
+
+    for (const s of areaSpots) {
+        for (const adjId of s.adjacentSpots || []) {
+            const adj = SPOTS[adjId];
+            if (!adj || adj.areaId !== currentAreaId) continue;
+            const pairKey = [s.id, adj.id].sort().join("-");
+            if (drawnPairs.has(pairKey)) continue;
+            drawnPairs.add(pairKey);
+
+            ctx.beginPath();
+            ctx.moveTo(s.x, s.y);
+            ctx.lineTo(adj.x, adj.y);
+            ctx.stroke();
+        }
+    }
+    ctx.setLineDash([]);
+
+    // スポットピン
+    for (const s of areaSpots) {
+        const isSelected = s.id === selectedSpotId;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, isSelected ? 20 : 16, 0, Math.PI * 2);
+        ctx.fillStyle = s.cleared ? "#f59e0b" : s.unlocked ? "#22c55e" : "#64748b";
+        ctx.fill();
+        ctx.lineWidth = isSelected ? 4 : 3;
+        ctx.strokeStyle = isSelected ? "#ffd93d" : "#ffffff";
+        ctx.stroke();
+
+        ctx.font = "16px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(s.cleared ? "⭐" : s.unlocked ? "●" : "🔒", s.x, s.y);
+
+        // ラベル
+        ctx.font = "bold 13px 'DotGothic16', sans-serif";
+        const textWidth = ctx.measureText(s.name).width;
+        ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+        ctx.fillRect(s.x - textWidth / 2 - 6, s.y + 22, textWidth + 12, 22);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(s.name, s.x, s.y + 33);
+    }
+
+    // プレイヤーアイコン
+    ctx.font = "30px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    ctx.fillText("🚶‍♂️", playerPos.x, playerPos.y - 8);
+
+    ctx.restore();
+}
+
+// 13. マウス・ホイール操作（クリック時は「選択」のみ、移動はボタンで実行）
+function setupCanvasEvents() {
+    canvas.addEventListener("mousedown", (e) => {
+        isDragging = true;
+        dragMoved = false;
+        dragStartX = e.clientX - offsetX;
+        dragStartY = e.clientY - offsetY;
+    });
+
+    canvas.addEventListener("mousemove", (e) => {
+        if (!isDragging) return;
+        const nextX = e.clientX - dragStartX;
+        const nextY = e.clientY - dragStartY;
+        if (Math.hypot(nextX - offsetX, nextY - offsetY) > 4) {
+            dragMoved = true;
+        }
+        offsetX = nextX;
+        offsetY = nextY;
+        draw();
+    });
+
+    canvas.addEventListener("mouseup", () => { isDragging = false; });
+    canvas.addEventListener("mouseleave", () => { isDragging = false; });
+
+    canvas.addEventListener("wheel", (e) => {
+        e.preventDefault();
+        const zoomFactor = e.deltaY < 0 ? 1.1 : 0.9;
+        scale = Math.max(0.5, Math.min(3, scale * zoomFactor));
+        draw();
+    }, { passive: false });
+
+    canvas.addEventListener("click", (e) => {
+        if (dragMoved || !currentAreaId) return;
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        const worldX = ((e.clientX - rect.left) * scaleX - offsetX) / scale;
+        const worldY = ((e.clientY - rect.top) * scaleY - offsetY) / scale;
+
+        const areaSpots = Object.values(SPOTS).filter(s => s.areaId === currentAreaId);
+        for (const s of areaSpots) {
+            if (Math.hypot(worldX - s.x, worldY - s.y) <= 28) {
+                if (!s.unlocked) {
+                    setLog(`🔒 「${s.name}」はまだ解放されていないよ！前のスポットのクイズをクリアしよう！`);
+                } else {
+                    selectSpot(s.id, false);
+                }
+                break;
+            }
+        }
+    });
+}
